@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>HelpDesk Lite - Prueba Backend</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+  <div class="container">
+    <h1>🚀 HelpDesk Lite</h1>
+
+    <h2>📝 Crear nueva incidencia</h2>
+    <div class="form-group">
+      <label for="tipo">Tipo:</label>
+      <select id="tipo">
+        <option value="network">Network</option>
+        <option value="software">Software</option>
+        <option value="hardware">Hardware</option>
+        <option value="security">Security</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="titulo">Título:</label>
+      <input type="text" id="titulo" placeholder="Ej: Falla en WiFi">
+    </div>
+
+    <div class="form-group">
+      <label for="descripcion">Descripción:</label>
+      <input type="text" id="descripcion" placeholder="Ej: No hay conexión en el piso 3">
+    </div>
+
+    <div class="form-group">
+      <label for="prioridad">Prioridad:</label>
+      <select id="prioridad">
+        <option value="alta">Alta</option>
+        <option value="media">Media</option>
+        <option value="baja">Baja</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="reportero">Reportado por:</label>
+      <input type="email" id="reportero" placeholder="Ej: usuario@empresa.com">
+    </div>
+
+    <div class="actions">
+      <button id="crear">Crear incidencia</button>
+      <button id="listarTabla">Listar en tabla</button>
+      <button id="listarTarjetas">Listar en tarjetas</button>
+    </div>
+
+    <h2>🔄 Actualizar estado de incidencia</h2>
+    <div class="form-group">
+      <label for="idIncidencia">ID de incidencia:</label>
+      <input type="text" id="idIncidencia" placeholder="Ej: 176395229830-86b452a7d61f18">
+    </div>
+
+    <div class="form-group">
+      <label for="nuevoEstado">Nuevo estado:</label>
+      <select id="nuevoEstado">
+        <option value="nuevo">Nuevo</option>
+        <option value="en progreso">En progreso</option>
+        <option value="resuelto">Resuelto</option>
+        <option value="cerrado">Cerrado</option>
+      </select>
+    </div>
+
+    <div class="actions">
+      <button id="actualizar">Actualizar estado</button>
+    </div>
+
+    <div id="salida">Haz clic en un botón para comenzar...</div>
+  </div>
+
+  <script>
+    const API = "http://localhost:4000/api/incidents";
+    const salida = document.getElementById("salida");
+
+    const mostrarJSON = (data) => {
+      salida.innerHTML = `<pre>${JSON.stringify(data, null, 2)}</pre>`;
+    };
+
+    const mostrarTabla = (data) => {
+      if (!Array.isArray(data)) return mostrarJSON(data);
+      const rows = data.map(i => `
+        <tr>
+          <td>${i.id}</td>
+          <td>${i.title}</td>
+          <td>${i.status}</td>
+          <td>${i.type}</td>
+          <td>${i.priority}</td>
+        </tr>
+      `).join("");
+      salida.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Título</th>
+              <th>Estado</th>
+              <th>Tipo</th>
+              <th>Prioridad</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+    };
+
+    const mostrarTarjetas = (data) => {
+      if (!Array.isArray(data)) return mostrarJSON(data);
+      salida.innerHTML = data.map(i => `
+        <div class="card">
+          <h3>${i.title}</h3>
+          <p><strong>ID:</strong> ${i.id}</p>
+          <p><strong>Estado:</strong> ${i.status}</p>
+          <p><strong>Tipo:</strong> ${i.type}</p>
+          <p><strong>Prioridad:</strong> ${i.priority}</p>
+          <p><strong>Reportado por:</strong> ${i.reporter}</p>
+        </div>
+      `).join("");
+    };
+
+    document.getElementById("crear").onclick = async () => {
+      const tipo = document.getElementById("tipo").value;
+      const titulo = document.getElementById("titulo").value.trim();
+      const descripcion = document.getElementById("descripcion").value.trim();
+      const prioridad = document.getElementById("prioridad").value;
+      const reportero = document.getElementById("reportero").value.trim();
+
+      if (!titulo || !descripcion || !reportero) {
+        salida.innerHTML = "⚠️ Todos los campos son obligatorios.";
+        return;
+      }
+
+      salida.innerHTML = "Creando incidencia...";
+      try {
+        const res = await fetch(API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type: tipo, title: titulo, description: descripcion, priority: prioridad, reporter: reportero })
+        });
+        const data = await res.json();
+        mostrarJSON(data);
+      } catch {
+        salida.innerHTML = "❌ Error al crear incidencia.";
+      }
+    };
+
+    document.getElementById("listarTabla").onclick = async () => {
+      salida.innerHTML = "Listando en tabla...";
+      try {
+        const res = await fetch(API);
+        const data = await res.json();
+        mostrarTabla(data);
+      } catch {
+        salida.innerHTML = "❌ Error al listar incidencias.";
+      }
+    };
+
+    document.getElementById("listarTarjetas").onclick = async () => {
+      salida.innerHTML = "Listando en tarjetas...";
+      try {
+        const res = await fetch(API);
+        const data = await res.json();
+        mostrarTarjetas(data);
+      } catch {
+        salida.innerHTML = "❌ Error al listar incidencias.";
+      }
+    };
+
+    document.getElementById("actualizar").onclick = async () => {
+      const id = document.getElementById("idIncidencia").value.trim();
+      const estado = document.getElementById("nuevoEstado").value;
+      if (!id) return salida.innerHTML = "⚠️ Debes ingresar un ID válido.";
+      salida.innerHTML = `Actualizando estado de ${id} a "${estado}"...`;
+      try {
+        const res = await fetch(`${API}/${id}/status`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: estado })
+        });
+        const data = await res.json();
+        mostrarJSON(data);
+      } catch {
+        salida.innerHTML = "❌ Error al actualizar incidencia.";
+      }
+    };
+  </script>
+</body>
+</html>
